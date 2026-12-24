@@ -592,7 +592,7 @@ let pageI = 0;
 // The reader guides the chapter by choosing (Funnier, Shorter, Leave this out), never by typing a prompt; the friend approves last.
 const bookSt = { edits: [{}, {}, {}], ok: [false, true, true], sent: false, touched: false };
 const sentText = (x, e) => e === 'f' ? x.f : e === 's' ? x.s : x.t;
-const metaHTML = (pg, pi) => { const st = bookSt.ok[pi] ? 'ok' : bookSt.sent ? 'sent' : 'draft'; return `${pg.meta}<b class="${st}">${st === 'ok' ? `\u2713 Approved by you and ${pg.by}` : st === 'sent' ? `Sent to ${pg.by}\u2026` : 'Draft · only you can see this'}</b>${st === 'draft' ? `<button class="send" type="button">Send to ${pg.by} to approve</button>` : ''}`; };
+const metaHTML = (pg, pi) => { const st = bookSt.ok[pi] ? 'ok' : bookSt.sent ? 'sent' : 'draft'; return `${pg.meta}<b class="${st}">${st === 'ok' ? `\u2713 Shared, agreed by ${pg.by}` : st === 'sent' ? `Asking ${pg.by}\u2026` : 'Draft · only you can see this'}</b>${st === 'draft' ? `<button class="send" type="button">Share: ask ${pg.by}</button>` : ''}`; };
 const pageHTML = (pg, pi) => { let n = 0; const ed = bookSt.edits[pi]; return `<div class="stamp" style="--d:.1">${PHOTO[pg.k]}</div><small style="--d:.1">${pg.n}</small><h3 style="--d:.2">${pg.h}</h3><div class="from" style="--d:.35">Tap a sentence to see its record</div>${pg.p.map((para, i) => `<p style="--d:${0.7 + i * 0.35}">${para.map(x => { const e = ed[n]; return `<span class="s${e === 'out' ? ' out' : ''}" data-r="${n++}">${sentText(x, e)}</span>`; }).join(' ')}</p>`).join('')}<p class="hand" style="--d:${0.7 + pg.p.length * 0.35}">\u201c${pg.line}\u201d<span>${pg.by} wrote this line</span></p><div class="meta" style="--d:${1.05 + pg.p.length * 0.35}">${metaHTML(pg, pi)}</div>`; };
 let pageTok = 0;
 const curPage = () => $('#book .bk-inside:not(.bk-leaf)');
@@ -627,7 +627,7 @@ async function openBook() {
 function turnPage() {
   const b = $('#book'); if (!b.classList.contains('bound')) return; sfx.page();
   if (!b.classList.contains('opened')) { setPage(b.querySelector('.bk-inside'), 0, 0.75); b.classList.add('opened'); caption('Tap again to turn the page.'); const tok = pageTok; const go = () => tok === pageTok && !bookSt.touched && b.classList.contains('opened');
-    wait(2.6).then(() => { if (go()) showRec(2, false); return wait(1.0); }).then(() => { if (go() && $('#rec').classList.contains('on')) { caption('Tap to change it. <b>Mei must approve.</b>'); return pressChip('f'); } }).then(() => wait(1.0)).then(() => { if (go()) { hideRec(); sendApprove(); } }); return; }
+    wait(2.6).then(() => { if (go()) showRec(2, false); return wait(1.0); }).then(() => { if (go() && $('#rec').classList.contains('on')) { caption('Tap to change it. <b>Mei must agree to share.</b>'); return pressChip('f'); } }).then(() => wait(1.0)).then(() => { if (go()) { hideRec(); sendApprove(); } }); return; }
   const inside = b.querySelector('.bk-inside'), leaf = b.querySelector('.bk-leaf'); leaf.getAnimations().forEach(a => a.cancel()); leaf.innerHTML = inside.innerHTML; leaf.style.display = 'block'; pageI = (pageI + 1) % PAGES.length; setPage(inside, pageI, 0.5);
   leaf.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-150deg)' }], { duration: 750, easing: 'cubic-bezier(.5,0,.2,1)' }).onfinish = () => { leaf.style.display = 'none'; };
 }
