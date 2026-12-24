@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>StoryIsle</title>
+<meta name="claude:search" content="A playable 3D diorama prototype of a friends game: your island sits in the middle of a sea and every friend is a low-poly island that grows buildings when you swap photos. Drag the sea, tap an island and send a photo to watch a building pop up and bridge planks drop in. Eight demo moments show what a friend sees of your map, a new friend's small island, a meal photo growing a noodle stall, a bridge lighting up at dusk, a one-tap fix, the morning mail boat, a whole year in ten seconds and the year-end map turning into a book. Cozy island builder look, phone sized.">
+<style>
+@font-face{font-family:UI;font-weight:500;src:url(fonts/dm-sans-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:UI;font-weight:600;src:url(fonts/dm-sans-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:UI;font-weight:700;src:url(fonts/dm-sans-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Lora;font-weight:500;src:url(fonts/lora-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Lora;font-weight:600;src:url(fonts/lora-latin-600-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Lora;font-style:italic;font-weight:500;src:url(fonts/lora-latin-500-italic.woff2) format("woff2");font-display:swap}
+:root{--ink:#2e2c3b;--cream:#fbf7ef;--coral:#d9775c;--coral-d:#b95e45;--mint:#6fbfa6;--gold:#ecc267;--sea:#245f72;--paper:#f6ead2}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:#12384d;overflow:hidden;overscroll-behavior:none}
+body{font:500 15px/1.3 UI,system-ui,sans-serif;letter-spacing:-.005em;color:var(--ink);-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#app{position:fixed;inset:0;overflow:hidden;background:var(--sea);touch-action:none}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#splash{position:absolute;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:10px;background:linear-gradient(#5aa9ad,#245f72);color:#fff;font:600 17px/1 UI,sans-serif;transition:opacity .6s}#splash.gone{opacity:0;pointer-events:none}#splash svg{animation:bob 1.6s ease-in-out infinite}#splash p{margin:0}@keyframes bob{50%{transform:translateY(-7px)}}
+#labels,#fx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+
+/* island name tags */
+.tag{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:6px;white-space:nowrap;background:rgba(251,247,239,.96);border-radius:999px;padding:4px 11px 4px 9px;font:600 12.5px/1.2 UI,sans-serif;box-shadow:0 1px 9px rgba(15,25,40,.24),0 0 0 2px rgba(255,255,255,.55);will-change:transform}
+.tag b{font-weight:600}.tag span{font-weight:500;opacity:.66}
+.tag::before{content:none}
+
+.compact .tag span,.far .tag span{display:none}.compact .tag,.far .tag{font-size:11.5px;padding:3px 8px 3px 7px}
+.tag-home{background:var(--coral);color:#fff;pointer-events:none}.tag-home::before{display:none}
+.tag.drop{animation:drop .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes drop{from{opacity:0;margin-top:-40px}to{opacity:1;margin-top:0}}
+.nochips #moments,.nochips #caption{display:none}
+.nomenu #moments{display:none}.nomenu #caption{top:calc(62px + env(safe-area-inset-top))}
+.clean #hud-top,.clean #moments,.clean #hud-bottom,.clean #caption{display:none}
+.booking .tag,.booking #hud-top,.booking #hud-bottom,.booking #moments{opacity:0;pointer-events:none}
+
+/* HUD */
+#hud-top{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));pointer-events:none;transition:opacity .4s}
+.me{display:flex;align-items:center;gap:8px;background:var(--cream);border-radius:999px;padding:5px 14px 5px 5px;box-shadow:0 2px 12px rgba(15,25,40,.24)}
+.me .face{--hair:#2f2a3a;--shirt:var(--coral);width:36px;height:36px;border-radius:50%;background:#e4ddcf;border:2px solid #fff;flex:none;overflow:hidden}.me .face svg,.s-face svg{display:block;width:100%;height:100%}
+.me h1{font:700 15px/1.05 UI,sans-serif;margin:0;white-space:nowrap}.me p{margin:1px 0 0;font:700 11px/1 UI,sans-serif;opacity:.65;white-space:nowrap}
+@media (max-width:389px){.count[title="friend islands"]{display:none}}
+.counts{display:flex;gap:6px}
+.count{display:flex;align-items:center;gap:5px;background:rgba(27,48,74,.82);color:#fff;border-radius:999px;padding:6px 10px 6px 7px;font:700 14px/1 UI,sans-serif;box-shadow:0 1px 9px rgba(15,25,40,.24)}
+.count svg{width:17px;height:17px;flex:none}
+#btn-sound{pointer-events:auto;width:32px;height:32px;border-radius:50%;background:rgba(27,48,74,.82);display:grid;place-items:center;box-shadow:0 1px 9px rgba(15,25,40,.24)}
+#btn-sound svg{width:17px;height:17px}#btn-sound.off{opacity:.5}
+
+#moments{touch-action:pan-x;position:absolute;left:0;right:0;top:calc(58px + env(safe-area-inset-top));display:flex;gap:6px;padding:4px 12px 8px;overflow-x:auto;scrollbar-width:none;transition:opacity .4s}
+#moments::-webkit-scrollbar{display:none}
+#moments button{flex:none;display:flex;align-items:center;gap:6px;background:rgba(255,247,230,.9);border-radius:999px;padding:5px 11px 5px 5px;font:600 12.5px/1 UI,sans-serif;box-shadow:0 1px 9px rgba(15,25,40,.24)}
+#moments button i{font-style:normal;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11.5px}
+#moments button.on{background:var(--coral);color:#fff}#moments button.on i{background:#fff;color:var(--coral)}
+#moments button.next{box-shadow:0 0 0 2.5px var(--gold),0 1px 9px rgba(15,25,40,.24);animation:nx 1.1s ease-in-out infinite}@keyframes nx{50%{transform:translateY(-2px)}}
+#moments button.dark{padding-left:11px;background:rgba(27,48,74,.82);color:#fff}
+
+#caption{position:absolute;left:50%;top:calc(104px + env(safe-area-inset-top));transform:translate(-50%,-8px);max-width:min(92%,460px);width:max-content;text-align:center;background:rgba(27,48,74,.88);color:#fff;border-radius:16px;padding:9px 15px;font:500 15.5px/1.3 UI,sans-serif;opacity:0;pointer-events:none;box-shadow:0 2px 12px rgba(15,25,40,.24);z-index:8}
+#caption b{color:var(--gold);font-weight:600}
+#caption.show{animation:cap .45s cubic-bezier(.3,1.5,.5,1) forwards}
+@keyframes cap{to{opacity:1;transform:translate(-50%,0)}}
+
+#hud-bottom{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:flex-end;gap:26px;padding:0 16px calc(30px + env(safe-area-inset-bottom));pointer-events:none;transition:transform .35s,opacity .4s}
+.sheet-open #hud-bottom{transform:translateY(140%)}
+.rbtn{pointer-events:auto;position:relative;width:58px;height:58px;border-radius:50%;background:var(--cream);display:grid;place-items:center;box-shadow:0 3px 15px rgba(15,25,40,.24);transition:transform .12s}
+.rbtn:active{transform:translateY(3px) scale(.96)}
+.rbtn svg{width:28px;height:28px}
+.rbtn small{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font:700 11px/1 UI,sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);white-space:nowrap}
+.rbtn .badge{position:absolute;top:-4px;right:-4px;min-width:21px;height:21px;border-radius:999px;background:var(--coral);color:#fff;font:700 12px/21px UI,sans-serif;text-align:center;border:2px solid #fff}
+#btn-cam{width:78px;height:78px;background:var(--coral);box-shadow:0 4px 14px rgba(110,45,25,.38),0 0 0 4px rgba(255,255,255,.92);margin-bottom:14px;animation:breathe 2.4s ease-in-out infinite}
+#btn-cam svg{width:38px;height:38px}
+.playing #btn-cam{animation:none}
+@keyframes breathe{50%{transform:scale(1.06)}}
+
+/* floating reward text, polaroids, flash */
+.float{position:absolute;transform:translate(-50%,-50%);font:700 15px/1 UI,sans-serif;color:#fff;text-shadow:0 1px 6px rgba(15,25,40,.24);white-space:nowrap;animation:rise 1.8s cubic-bezier(.2,.8,.3,1) forwards}
+.float.big{font-size:21px;background:var(--ink);padding:7px 13px;border-radius:999px;text-shadow:none;box-shadow:0 1px 9px rgba(15,25,40,.24)}
+.float.gold{background:var(--gold);color:var(--ink)}.float.pill{font-size:13px;background:var(--ink);padding:5px 10px;border-radius:999px;text-shadow:none;box-shadow:0 1px 6px rgba(15,25,40,.24)}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,-10%) scale(.4)}14%{opacity:1;transform:translate(-50%,-70%) scale(1.15)}22%{transform:translate(-50%,-80%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+.polaroid{background:#fff;padding:7px 7px 9px;border-radius:5px;box-shadow:0 8px 18px rgba(10,20,40,.35);width:92px}
+.polaroid .pic{aspect-ratio:1;border-radius:2px;overflow:hidden}.polaroid .pic svg{display:block;width:100%;height:100%}
+.polaroid p{margin:6px 0 0;font:700 10.5px/1.1 UI,sans-serif;text-align:center}
+.polaroid.fly{position:absolute;transform:translate(-50%,-50%)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.go{animation:fl .45s ease-out}
+@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+
+#toast{position:absolute;left:50%;bottom:calc(152px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:rgba(27,48,74,.9);color:#fff;border-radius:999px;padding:8px 15px;font:500 13.5px/1.2 UI,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;z-index:6}
+#toast.show{animation:toast 3.2s ease forwards}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,10px)}8%,82%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px)}}
+.sheet-open #toast{bottom:calc(270px + env(safe-area-inset-bottom))}
+/* friend sheet */
+#sheet{position:absolute;left:50%;bottom:0;width:min(100%,460px);transform:translate(-50%,110%);background:var(--cream);border-radius:26px 26px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -6px 0 rgba(30,50,80,.18);transition:transform .38s cubic-bezier(.3,1.3,.5,1);z-index:5}
+#sheet.open{transform:translate(-50%,0)}
+.s-head{display:flex;align-items:center;gap:12px}
+.s-face{--hair:#333;--shirt:#d9775c;width:52px;height:52px;border-radius:50%;flex:none;background:#e4ddcf;overflow:hidden;border:3px solid #fff;box-shadow:0 1px 9px rgba(15,25,40,.24)}
+.s-name{font:700 22px/1 UI,sans-serif;margin:0}.s-tag{margin:3px 0 0;font-size:13px;opacity:.65}
+.s-close{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#efe3c8;font:700 18px/1 UI,sans-serif}
+.s-grew{margin:12px 0 0;font:700 10.5px/1 UI,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.55}.s-things{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}.s-things button{display:flex;align-items:center;gap:6px;background:#efe3c8;border-radius:999px;padding:6px 7px 6px 11px;font:600 13px/1 UI,sans-serif}.s-things button i{font-style:normal;background:#fff;border-radius:999px;padding:3px 7px;font-size:11.5px;color:var(--coral-d)}.s-things span{font-size:13px;opacity:.7}
+.s-stage{margin:0;font:600 13.5px/1.2 UI,sans-serif}.s-next{margin:4px 0 12px;font-size:13px;opacity:.7}
+.s-send{width:100%;display:flex;justify-content:center;align-items:center;gap:9px;background:var(--coral);color:#fff;border-radius:18px;padding:14px;font:700 18px/1 UI,sans-serif;box-shadow:0 3px 12px rgba(110,45,25,.3)}
+.s-send:active{transform:translateY(3px);box-shadow:0 1px 6px rgba(110,45,25,.3)}.s-send svg{width:24px;height:24px}
+
+/* one-tap fix when the phone cannot tell what a photo shows */
+#month{position:absolute;left:0;right:0;bottom:calc(150px + env(safe-area-inset-bottom));text-align:center;pointer-events:none;opacity:0;transition:opacity .5s;color:#fff;text-shadow:0 1px 9px rgba(15,25,40,.24);z-index:3}#month b{display:block;font:700 46px/1 UI,sans-serif;letter-spacing:.01em}#month span{display:block;margin-top:6px;font:600 17px/1 UI,sans-serif;opacity:.92}.yearing #month{opacity:1}.booking #month{opacity:0}
+.port.yearing #hud-bottom{opacity:0;pointer-events:none}.port.yearing #month{bottom:calc(30px + env(safe-area-inset-bottom))}
+@media (min-aspect-ratio:1/1){#month{bottom:auto;top:150px;left:5%;right:auto;text-align:left}#month b{font-size:64px}#month span{font-size:22px}}
+#ask,#pick,#sure{position:absolute;left:50%;bottom:calc(128px + env(safe-area-inset-bottom));width:min(92%,400px);transform:translate(-50%,30px) scale(.9);opacity:0;pointer-events:none;background:var(--cream);border-radius:22px;padding:13px 14px 14px;text-align:center;box-shadow:0 4px 18px rgba(15,25,40,.24);transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .2s;z-index:6}
+#ask.open,#pick.open,#sure.open{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+#ask p,#pick p,#sure p{margin:0 0 10px;font:500 14.5px/1.25 UI,sans-serif}#ask p b,#pick p b,#sure p b{font-weight:700}
+#ask div,#sure div{display:flex;gap:7px;justify-content:center}#ask .ask-top,#sure .ask-top{align-items:center;justify-content:flex-start;gap:11px;margin-bottom:10px;text-align:left}#ask .ask-top p,#sure .ask-top p{margin:0}.ask-photo{flex:none;width:58px;height:58px;border-radius:8px;overflow:hidden;border:3px solid #fff;box-shadow:0 1px 6px rgba(15,25,40,.24);transform:rotate(-4deg)}.ask-photo svg{display:block;width:100%;height:100%}
+#ask button,#sure .sure-row button{flex:1;background:#fff;border-radius:14px;padding:11px 4px;font:600 14px/1 UI,sans-serif;box-shadow:0 1px 0 #e6dac0,0 2px 6px rgba(60,40,20,.1);transition:transform .12s,background .12s}
+#ask button.pressed,#ask button:active,#sure .sure-row button.pressed,#sure .sure-row button:active{background:var(--coral);color:#fff;transform:translateY(3px) scale(.96);box-shadow:none}
+#sure{padding-bottom:6px}#sure .sure-row{flex-wrap:wrap}#sure .sure-row button{flex:0 0 calc((100% - 14px)/3);white-space:nowrap}#sure .sure-row button[data-a]{flex:1}#sure .sure-row button.yes{background:var(--coral);color:#fff;box-shadow:0 2px 6px rgba(110,45,25,.25)}
+#pick{padding:14px 14px 8px}#pick p>span{opacity:.68;font-size:12.5px}
+.pick-row{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;border-radius:12px;overflow:hidden;background:#fff;padding:3px;box-shadow:0 1px 0 #e6dac0,0 2px 6px rgba(60,40,20,.1)}
+.pick-row button{position:relative;padding:0;border-radius:3px;overflow:hidden;transition:transform .12s,box-shadow .12s}.pick-row button:first-child{border-top-left-radius:9px}.pick-row button:nth-child(4){border-top-right-radius:9px}.pick-row button:nth-child(5){border-bottom-left-radius:9px}.pick-row button:last-child{border-bottom-right-radius:9px}
+.pick-row button:active,.pick-row button.pressed{transform:scale(.93);box-shadow:0 0 0 3px var(--coral);z-index:1}
+.pick-row .pic{display:block;aspect-ratio:1}.pick-row .pic svg{display:block;width:100%;height:100%}
+.pic{position:relative}.pic::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,rgba(255,240,215,.07) 0,rgba(255,240,215,0) 45%,rgba(40,24,12,.2) 100%)}
+.pick-x{margin-top:6px;font:500 12.5px/1 UI,sans-serif;opacity:.62;padding:7px 14px}
+/* the photos that built a building */
+.built{position:absolute;transform:translate(-50%,-100%);text-align:center;pointer-events:none;transition:opacity .4s}.built.out{opacity:0}
+.built .fan{display:flex;justify-content:center}.built .polaroid{width:74px;margin:0 -8px;padding:5px 5px 7px;transform:rotate(var(--rot));animation:fan .45s cubic-bezier(.3,1.6,.5,1) backwards;animation-delay:calc(var(--i)*.09s)}
+@keyframes fan{from{transform:translateY(40px) scale(.3) rotate(0);opacity:0}}
+.built p{display:inline-block;margin:8px 0 0;background:var(--ink);color:#fff;border-radius:999px;padding:6px 12px;font:500 12.5px/1.1 UI,sans-serif;white-space:nowrap}.built p b{color:var(--gold);font-weight:600}
+/* morning mail */
+#mail{position:absolute;inset:0;display:grid;place-items:center;background:rgba(255,214,170,.0);opacity:0;pointer-events:none;transition:opacity .35s,background .35s;z-index:7}
+#mail.open{opacity:1;pointer-events:auto;background:rgba(60,40,60,.45)}
+.mail-card{width:min(88%,380px);background:var(--cream);border-radius:26px;padding:20px 16px 18px;text-align:center;box-shadow:0 6px 24px rgba(15,25,40,.24);transform:translateY(30px) scale(.9);transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
+#mail.open .mail-card{transform:none}
+.mail-card h2{font:700 23px/1.1 UI,sans-serif;margin:0}.mail-card .sub{margin:5px 0 0;font-size:13.5px;opacity:.7}
+.mail-photos{display:flex;justify-content:center;margin:20px 0 10px;height:150px}
+.mail-photos .polaroid{position:relative;cursor:pointer}#mail.ready .mail-photos .polaroid{transition-delay:0s}#mail.open .mail-photos .polaroid.pick{transform:translateY(-10px) scale(1.12);z-index:2;box-shadow:0 0 0 3px var(--coral),0 12px 22px rgba(10,20,40,.35)}
+.mail-photos .polaroid.sent{z-index:3}.polaroid .stamp{position:absolute;right:-7px;top:-7px;width:28px;height:28px;border-radius:50%;background:var(--coral);display:grid;place-items:center;box-shadow:0 1px 6px rgba(110,45,25,.3);animation:drop .5s cubic-bezier(.3,1.6,.5,1)}.polaroid .stamp svg{width:17px;height:17px}
+.mail-reply{min-height:62px;margin:0 0 12px;font:500 13.5px/1.2 UI,sans-serif}.mail-reply>span{display:block;opacity:.75}.mail-reply>span.ok{opacity:1;color:var(--coral-d);font-weight:600;padding-top:12px}.mail-reply div{display:flex;gap:6px;justify-content:center;margin-top:8px}.mail-reply button{background:#fff;border-radius:999px;padding:9px 13px;font:600 13.5px/1 UI,sans-serif;box-shadow:0 1px 0 #e6dac0,0 2px 6px rgba(60,40,20,.1);transition:transform .12s,background .12s}.mail-reply button.pressed,.mail-reply button:active{background:var(--coral);color:#fff;transform:translateY(3px);box-shadow:none}
+.mail-photos .polaroid{width:106px;margin:0 -2px;transform:rotate(var(--rot)) translateY(30px);opacity:0;transition:transform .5s cubic-bezier(.3,1.5,.5,1),opacity .3s;transition-delay:calc(.35s + var(--i)*.18s)}
+#mail.open .mail-photos .polaroid{transform:rotate(var(--rot));opacity:1}
+.mail-ok{background:var(--coral);color:#fff;border-radius:16px;padding:12px 22px;font:700 16px/1 UI,sans-serif;box-shadow:0 2px 10px rgba(110,45,25,.3)}
+
+/* year-end: sea turns into a map, map into a book */
+#book{position:absolute;inset:0;display:none;z-index:7;background:rgba(40,28,20,0);transition:background 1s}
+#book.open{display:block}#book.bound{background:#3a2a22}
+.map-sheet{position:absolute;inset:0;overflow:hidden;transition:inset 1.1s cubic-bezier(.6,0,.2,1),border-radius 1.1s,box-shadow 1.1s,transform 1.1s cubic-bezier(.6,0,.2,1);transform-origin:50% 50%}
+.map-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:filter 1.8s;pointer-events:none;-webkit-touch-callout:none}
+.map-paper{position:absolute;inset:0;opacity:0;transition:opacity 1.8s;background:radial-gradient(ellipse at 50% 45%,rgba(246,234,210,.08),rgba(140,96,50,.5) 100%),repeating-linear-gradient(0deg,rgba(120,80,40,.07) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,rgba(120,80,40,.07) 0 1px,transparent 1px 34px);mix-blend-mode:multiply}
+.map-frame{position:absolute;inset:14px;border:2px solid rgba(90,58,30,.75);outline:1px solid rgba(90,58,30,.5);outline-offset:4px;opacity:0;transition:opacity 1.2s .5s;pointer-events:none}
+.map-title{position:absolute;left:0;right:0;top:18.5%;text-align:center;font:italic 500 26px/1.1 Lora,serif;color:#4a2f1a;opacity:0;transform:translateY(8px);transition:opacity 1s .9s,transform 1s .9s}
+.map-title small{display:block;font:600 11px/1 Lora,serif;letter-spacing:.24em;text-transform:uppercase;margin-bottom:7px;font-style:normal}
+.map-names span{position:absolute;transform:translate(-50%,0);font:italic 600 14px/1 Lora,serif;color:#3a2412;opacity:0;transition:opacity .9s 1.1s;white-space:nowrap;text-shadow:0 0 4px #f6ead2,0 0 4px #f6ead2}
+.map-toc{position:absolute;left:11%;right:11%;bottom:6%;opacity:0;transition:opacity 1s 1.3s;color:#4a2f1a}
+.map-toc small{display:block;text-align:center;font:600 11px/1 Lora,serif;letter-spacing:.24em;text-transform:uppercase;margin-bottom:10px}
+.map-toc ol{margin:0;padding:0;list-style:none;columns:2;column-gap:18px;counter-reset:c;font:italic 500 13px/1.55 Lora,serif}
+.map-toc li{counter-increment:c;white-space:nowrap}.map-toc li::before{content:counter(c) "  ";font-style:normal;font-weight:600;color:#6b3d1c;margin-right:5px}.map-toc b{font-style:normal;font-weight:600}
+#book.inked .map-toc{opacity:1}#book.bound .map-toc{opacity:0;transition:opacity .25s}
+@media (min-aspect-ratio:4/5){.map-toc{display:none}}
+.map-rose{position:absolute;right:7%;top:5%;width:64px;height:64px;opacity:0;transition:opacity 1s 1.2s}
+#book.inked .map-img{filter:sepia(.82) saturate(.75) contrast(.92) brightness(1.08)}
+#book.inked .map-paper,#book.inked .map-frame,#book.inked .map-names span,#book.inked .map-rose{opacity:1}
+#book.inked .map-title{opacity:1;transform:none}
+.bk{position:absolute;left:50%;top:47%;width:min(78vw,345px);aspect-ratio:3/4.1;transform:translate(-50%,-50%);perspective:1400px;opacity:0;pointer-events:none}
+#book.bound .bk{opacity:1;pointer-events:auto;transition:opacity .5s .15s}
+.bk-pages{position:absolute;inset:2% 0 2% 3%;background:repeating-linear-gradient(90deg,#fff 0 2px,#e9dcc0 2px 3px);border-radius:3px 8px 8px 3px;transform:translate(9px,7px);box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.bk-inside{position:absolute;inset:0;background:var(--paper);border-radius:3px 8px 8px 3px;padding:11% 9% 6% 12%;font:500 12.5px/1.45 Lora,serif;color:#3a2a1c;overflow:hidden}
+.bk-leaf{display:none;transform-origin:0 50%;-webkit-backface-visibility:hidden;backface-visibility:hidden;box-shadow:6px 0 14px rgba(0,0,0,.18)}
+.bk-inside .stamp{float:right;width:46px;height:46px;margin:0 0 4px 8px;border:3px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transform:rotate(5deg)}.bk-inside .stamp svg{display:block;width:100%;height:100%}
+.bk-inside small{font:600 10px/1 Lora,serif;letter-spacing:.22em;text-transform:uppercase;color:#a3673c}
+.bk-inside h3{font:600 19px/1.1 Lora,serif;margin:6px 0 9px}.bk-inside p{margin:0 0 8px}.bk-inside p:first-of-type::first-letter{font-size:2.5em;float:left;line-height:.85;padding:3px 2px 0 0;color:#a3673c}
+.bk-inside .hand{font:italic 500 13.5px/1.3 Lora,serif;color:#7a4a2a;margin:10px 0 0;padding-left:9px;border-left:2px solid #d9a877}.bk-inside .hand span{display:block;font:600 9.5px/1 Lora,serif;font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:#a3673c;margin-top:5px}.bk-inside .meta b{display:block;font:600 10.5px/1 Lora,serif;font-style:normal;color:#5f8a4a;margin-top:6px}.bk-inside .meta b{font-size:11.5px}.bk-inside .meta b.ok{display:table;background:#dcedcf;color:#356b28;border-radius:999px;padding:5px 10px 5px 8px;margin-top:7px;font-size:12px}.bk-inside .meta b.sent{display:table;background:#f6e3bf;color:#8a5a1c;border-radius:999px;padding:5px 10px;margin-top:7px;font-size:12px}.bk-inside .meta b.draft,.bk-inside .meta b.sent{color:#a3673c}.bk-inside .meta b.pop{animation:drop .5s cubic-bezier(.3,1.6,.5,1)}.bk-inside .send{display:inline-block;margin-top:8px;background:var(--coral);color:#fff;border-radius:999px;padding:7px 12px;font:600 12px/1 UI,sans-serif;font-style:normal;box-shadow:0 1px 8px rgba(110,45,25,.3)}.bk-inside .send:active{transform:translateY(2px);box-shadow:0 1px 4px rgba(110,45,25,.3)}
+.bk-inside .meta{font:italic 500 12px/1.3 Lora,serif;color:#8a6a4a;border-top:1px solid #d9c6a0;padding-top:8px;margin-top:10px}
+.bk-inside .from{margin:0 0 9px;font:600 9px/1 Lora,serif;letter-spacing:.08em;text-transform:uppercase;color:#a3673c;white-space:nowrap}
+.bk-inside .s{cursor:pointer;border-bottom:1px dotted #c9a877;border-radius:2px;transition:background .25s;-webkit-box-decoration-break:clone;box-decoration-break:clone}.bk-inside .s.on{background:rgba(255,200,87,.5);border-bottom-color:transparent}.bk-inside .s.out{opacity:.4;text-decoration:line-through}.bk-inside .s.flash{animation:sflash 1s}@keyframes sflash{0%{background:rgba(255,190,40,1);box-shadow:0 0 0 3px rgba(255,190,40,.9)}}
+#rec{position:absolute;left:50%;top:70%;width:min(78vw,318px);transform:translate(-50%,10px) rotate(-1.2deg);display:flex;flex-wrap:wrap;align-items:center;gap:8px 11px;background:#fff;border-radius:6px;padding:8px 12px 8px 8px;box-shadow:0 10px 24px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s,transform .35s cubic-bezier(.3,1.5,.5,1);z-index:2;color:#3a2a1c}
+#rec.on{opacity:1;pointer-events:auto;transform:translate(-50%,0) rotate(-1.2deg)}#rec>div{flex:1;min-width:0}#rec nav{flex-basis:100%;display:flex;gap:6px}#rec nav button{background:#f4ead4;border-radius:999px;padding:7px 11px;font:600 12.5px/1 UI,sans-serif;color:#3a2a1c;box-shadow:0 1px 0 #e6dac0,0 2px 6px rgba(60,40,20,.1);transition:background .12s,transform .12s}#rec nav button.pressed,#rec nav button:active{background:var(--coral);color:#fff;transform:translateY(2px);box-shadow:none}
+#rec i{flex:none;width:50px;height:50px;border-radius:3px;overflow:hidden}#rec i svg{display:block;width:100%;height:100%}
+#rec small{display:block;font:700 10px/1 UI,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#a3673c}#rec b{display:block;margin:4px 0 3px;font:600 15px/1.1 UI,sans-serif}#rec span{display:block;font:italic 500 12.5px/1.2 Lora,serif;color:#7a5a3a}
+.bk-inside>*{animation:ink .6s cubic-bezier(.2,.7,.3,1) both;animation-delay:calc(var(--b,0s) + var(--d,0)*1s)}.bk-inside>.stamp{animation-name:inkstamp}.bk-leaf>*{animation:none}
+@keyframes ink{from{opacity:0;transform:translateY(7px)}}@keyframes inkstamp{from{opacity:0;transform:rotate(-14deg) scale(.4)}}
+.bk-cover{position:absolute;inset:0;transform-origin:0 50%;transform-style:preserve-3d;transition:transform 1s cubic-bezier(.5,0,.2,1);border-radius:3px 8px 8px 3px;background:#7b4a2c;box-shadow:inset 9px 0 0 #63391f,inset 11px 0 0 rgba(255,255,255,.12)}
+#book.opened .bk-cover{transform:rotateY(-152deg)}
+.bk-cover .slot{position:absolute;left:13%;right:8%;top:8%;height:54%;border-radius:4px;border:2px solid #e9c98a;background:#d9c7a0}
+.bk-cover h3{position:absolute;left:13%;right:8%;top:66%;margin:0;text-align:center;font:600 21px/1.1 Lora,serif;color:#f6dfae}
+.bk-cover p{position:absolute;left:13%;right:8%;top:82%;margin:0;text-align:center;font:italic 500 12.5px/1.2 Lora,serif;color:#e9c98a}
+.bk-cover>*{-webkit-backface-visibility:hidden;backface-visibility:hidden}
+#book.bound .map-sheet{box-shadow:0 0 0 2px #e9c98a;border-radius:4px}#book.bound .map-img{object-position:50% 30%}
+#book.bound .map-title,#book.bound .map-frame,#book.bound .map-rose,#book.bound .map-names span{opacity:0;transition:opacity .25s}
+#book.opened .map-sheet{transform:translateX(-150%) rotate(-8deg);opacity:0;transition:transform .7s,opacity .5s}
+.book-foot{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));text-align:center;opacity:0;pointer-events:none;transition:opacity .5s 1.4s}
+#book.bound .book-foot{opacity:1;pointer-events:auto}
+.book-foot p{margin:0 0 12px;font:italic 500 14px/1.3 Lora,serif;color:#f1dcb4}
+.book-close{background:var(--cream);border-radius:999px;padding:10px 18px;font:600 14px/1 UI,sans-serif;box-shadow:0 2px 12px rgba(15,25,40,.24)}
+@media (min-aspect-ratio:1/1){ #moments{justify-content:center} .bk{width:345px;left:42%} }
+@media (min-aspect-ratio:1/1) and (max-height:859px){ .bk{transform:translate(-50%,-50%) scale(.82)} }
+@media (min-aspect-ratio:1/1) and (max-height:699px){ .bk{top:50%;transform:translate(-50%,-50%) scale(.66)} }
+/* a phone held sideways: one top row, buttons down the right edge, cards to the left */
+@media (orientation:landscape) and (max-height:520px){
+#moments{top:calc(8px + env(safe-area-inset-top));left:178px;right:calc(188px + env(safe-area-inset-right));justify-content:flex-start;padding:4px 12px 8px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+#caption{top:calc(54px + env(safe-area-inset-top));font-size:14.5px;padding:7px 13px}
+#app:has(#mail.open) #caption{display:none}
+.booking #caption{top:8px}
+#app:has(#book.bound) #caption{left:76%;top:58px;max-width:300px}
+#hud-bottom{left:auto;top:0;flex-direction:column;justify-content:center;align-items:center;gap:26px;padding:56px calc(18px + env(safe-area-inset-right)) 22px 12px}
+.sheet-open #hud-bottom{transform:translateX(160%)}
+#btn-cam{width:66px;height:66px;margin-bottom:0}#btn-cam svg{width:32px;height:32px}.rbtn{width:52px;height:52px}
+#toast{bottom:16px}.sheet-open #toast{bottom:16px;left:calc(50% + 150px)}
+#sheet{left:calc(12px + env(safe-area-inset-left));bottom:12px;width:300px;border-radius:22px;padding:12px 14px 14px;transform:translate(-125%,0);box-shadow:0 4px 18px rgba(15,25,40,.24)}#sheet.open{transform:none}
+.s-face{width:42px;height:42px}.s-name{font-size:19px}.s-things{margin:9px 0 6px}.s-next{margin:3px 0 9px}.s-send{padding:11px;font-size:16px}
+#ask,#pick,#sure{left:calc(14px + env(safe-area-inset-left));bottom:14px;width:330px;transform:translate(0,30px) scale(.9)}#ask.open,#pick.open,#sure.open{transform:none}
+#month{top:104px;left:calc(22px + env(safe-area-inset-left))}#month b{font-size:36px}#month span{font-size:15px;margin-top:4px}
+.mail-card{transform:translateY(20px) scale(.66)}#mail.open .mail-card{transform:scale(.76)}
+.bk{top:50%;left:34%}
+.bk{width:345px;transform:translate(-50%,-50%) scale(.68)}
+.book-foot{left:56%;right:4%;bottom:22%;transform:translateY(50%)}#rec{left:76% !important;top:122px !important;width:286px}.book-foot p{margin-bottom:16px}
+.map-title{top:auto;bottom:5%;font-size:22px}.map-title small{display:inline;margin-right:8px}
+}
+@media (prefers-reduced-motion:reduce){#btn-cam{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="splash"><svg viewBox="0 0 64 64" width="72" height="72"><ellipse cx="32" cy="44" rx="26" ry="9" fill="#f4e0a6"/><ellipse cx="32" cy="40" rx="18" ry="6.500" fill="#8fd46b"/><path d="M32 39V22" stroke="#9a6238" stroke-width="3.500" stroke-linecap="round"/><circle cx="32" cy="18" r="10" fill="#4fb872"/><circle cx="38" cy="22" r="6" fill="#3a9a63"/></svg><p>Sailing to your islands…</p></div>
+  <canvas id="scene" aria-label="Your archipelago: drag to move, pinch to zoom, tap an island"></canvas>
+  <div id="labels"></div>
+  <div id="fx"></div>
+  <div id="flash"></div>
+  <div id="toast" role="status"></div>
+
+  <header id="hud-top">
+    <div class="me"><div class="face"><svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="41" rx="15" ry="11" style="fill:var(--shirt)"/><rect x="17" y="25" width="6" height="7" rx="2" fill="#e8bb94"/><circle cx="20" cy="16.2" r="9.6" style="fill:var(--hair)"/><circle cx="20" cy="19" r="7.7" fill="#f2cfae"/><path d="M12.4 17.5c2.5-.3 6-1.8 8.2-4.6 1.5 2.3 4.3 3.9 7 4.4-.6-4.3-3.6-7-7.6-7s-7.2 2.9-7.6 7.2z" style="fill:var(--hair)"/><circle cx="17" cy="20" r="1.05" fill="#34314a"/><circle cx="23" cy="20" r="1.05" fill="#34314a"/></svg></div><div><h1>Your islands</h1><p>December 2026</p></div></div>
+    <div class="counts">
+      <div class="count" title="friend islands"><svg viewBox="0 0 20 20"><ellipse cx="10" cy="14" rx="8" ry="3.4" fill="#f4e0a6"/><ellipse cx="10" cy="12.6" rx="5.6" ry="2.4" fill="#8fd46b"/><path d="M10 12V6" stroke="#9a6238" stroke-width="1.6"/><circle cx="10" cy="5" r="3.2" fill="#4fb872"/></svg><span id="n-isles">10</span></div>
+      <div class="count" title="photos"><svg viewBox="0 0 20 20"><rect x="3" y="2.5" width="14" height="15" rx="1.6" fill="#fff"/><rect x="5" y="4.5" width="10" height="8.5" fill="#f2705a"/><circle cx="12.4" cy="7.4" r="1.5" fill="#ffe9a8"/></svg><span id="n-photos">412</span></div>
+      <button id="btn-sound" aria-label="Sound on or off"><svg viewBox="0 0 20 20"><path d="M3 8h3l4-3.5v11L6 12H3z" fill="#fff"/><path d="M13 7c1.6 1.6 1.6 4.4 0 6M15.3 5c2.8 2.8 2.8 7.2 0 10" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></button>
+    </div>
+  </header>
+
+  <nav id="moments" aria-label="Demo moments">
+    <button data-m="friend-view"><i>1</i>What a friend sees</button>
+    <button data-m="new-friend"><i>2</i>New friend</button>
+    <button data-m="build"><i>3</i>A meal grows a stall</button>
+    <button data-m="bridge"><i>4</i>Bridge lights up</button>
+    <button data-m="label"><i>5</i>One tap to fix</button>
+    <button data-m="mail"><i>6</i>Morning mail</button>
+    <button data-m="year"><i>7</i>A year in ten seconds</button>
+    <button data-m="book"><i>8</i>Year becomes a novel</button>
+    <button data-m="seasons"><i>9</i>Island Pass seasons</button>
+    <button data-m="all" class="dark">▶ Play all</button>
+    <button data-m="cut" class="dark">▶ Pitch cut</button>
+    <button data-m="free" class="dark">Free play</button>
+  </nav>
+  <div id="caption" role="status"></div>
+
+  <footer id="hud-bottom">
+    <button class="rbtn" id="btn-mail" aria-label="Morning mail"><svg viewBox="0 0 28 28"><rect x="3" y="6.5" width="22" height="15" rx="3" fill="#4f8fe8"/><path d="M4.5 8.5L14 15.5l9.5-7" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge">3</span><small>Mail</small></button>
+    <button class="rbtn" id="btn-cam" aria-label="Send a photo"><svg viewBox="0 0 38 38"><path d="M6 13.5a3.5 3.5 0 013.5-3.5H13l2.2-3.2h7.6L25 10h3.5a3.5 3.5 0 013.5 3.5v13a3.5 3.5 0 01-3.5 3.5h-19A3.5 3.5 0 016 26.500z" fill="#fff"/><circle cx="19" cy="19.5" r="6" fill="#f2705a"/><circle cx="19" cy="19.5" r="3" fill="#fff"/></svg><small>Send photo</small></button>
+    <button class="rbtn" id="btn-book" aria-label="Your year novel"><svg viewBox="0 0 28 28"><path d="M5 5.5h8a3 3 0 013 3V23a2.5 2.5 0 00-2.5-2.5H5z" fill="#c98b53"/><path d="M23 5.5h-4a3 3 0 00-3 3V23a2.500 2.500 0 012.5-2.5H23z" fill="#9a6238"/><path d="M8 9.500h5M8 13h5" stroke="#fff3dc" stroke-width="1.6" stroke-linecap="round"/></svg><small>Novel in 9 days</small></button>
+  </footer>
+
+  <section id="sheet" aria-label="Friend">
+    <div class="s-head"><div class="s-face"><svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="41" rx="15" ry="11" style="fill:var(--shirt)"/><rect x="17" y="25" width="6" height="7" rx="2" fill="#e8bb94"/><circle cx="20" cy="16.2" r="9.6" style="fill:var(--hair)"/><circle cx="20" cy="19" r="7.7" fill="#f2cfae"/><path d="M12.4 17.5c2.5-.3 6-1.8 8.2-4.6 1.5 2.3 4.3 3.9 7 4.4-.6-4.3-3.6-7-7.6-7s-7.2 2.9-7.6 7.2z" style="fill:var(--hair)"/><circle cx="17" cy="20" r="1.05" fill="#34314a"/><circle cx="23" cy="20" r="1.05" fill="#34314a"/></svg></div><div><h2 class="s-name">Mei</h2><p class="s-tag">food &amp; trips</p></div><button class="s-close" aria-label="Back to all islands">✕</button></div>
+    <p class="s-grew">Grew from your photos</p>
+    <div class="s-things"></div>
+    <p class="s-stage"></p><p class="s-next"></p>
+    <button class="s-send"><svg viewBox="0 0 38 38"><path d="M6 13.5a3.5 3.5 0 013.5-3.5H13l2.2-3.2h7.6L25 10h3.5a3.5 3.5 0 013.5 3.500v13a3.500 3.500 0 01-3.5 3.5h-19A3.500 3.500 0 016 26.500z" fill="#fff"/><circle cx="19" cy="19.5" r="6" fill="#f2705a"/></svg>Send a photo</button>
+  </section>
+
+  <div id="month" aria-hidden="true"></div>
+  <div id="ask" role="dialog" aria-label="What was this photo?">
+    <div class="ask-top"><span class="ask-photo"></span><p><b>What is in this photo?</b><br>Tap one.</p></div>
+    <div><button data-k="arcade">Game night</button><button data-k="library">Studying</button><button data-k="stall">A meal</button></div>
+  </div>
+
+  <div id="sure" role="dialog" aria-label="Check what the photo shows">
+    <div class="ask-top"><span class="ask-photo"></span><p></p></div>
+    <div class="sure-row"></div>
+    <button class="pick-x" type="button">Cancel</button>
+  </div>
+
+  <div id="pick" role="dialog" aria-label="Pick a photo">
+    <p><b>Pick a photo for <span class="pick-who"></span></b><br><span>Only <span class="pick-who"></span> gets it.</span></p>
+    <div class="pick-row"></div>
+    <button class="pick-x" type="button">Cancel</button>
+  </div>
+
+  <div id="mail" role="dialog" aria-label="Morning mail">
+    <div class="mail-card"><h2>Good morning</h2><p class="sub">Yesterday's 3 photos are here.</p><div class="mail-photos"></div><div class="mail-reply"></div><button class="mail-ok">See my islands</button></div>
+  </div>
+
+  <div id="book" aria-label="Your year novel">
+    <div class="bk">
+      <div class="bk-pages"></div>
+      <div class="bk-inside"></div>
+      <div class="bk-inside bk-leaf"></div>
+      <div class="bk-cover"><div class="slot"></div><h3>The Year of<br>Eleven Islands</h3><p>a novel about your 2026</p></div>
+    </div>
+    <div class="map-sheet"><img class="map-img" alt="Your archipelago as a map"><div class="map-paper"></div><div class="map-frame"></div><div class="map-title"><small>A map of</small>Your Year 2026</div><div class="map-names"></div><div class="map-toc"><small>Chapters</small><ol></ol></div>
+      <svg class="map-rose" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#5a3a1e" stroke-width="1.5"/><path d="M32 4l5 28-5 28-5-28z" fill="#5a3a1e"/><path d="M4 32l28-5 28 5-28 5z" fill="#8a5a34"/><text x="32" y="3" font-size="0"/></svg></div>
+    <div id="rec" aria-live="polite"></div>
+    <div class="book-foot"><p>Nothing is shown or shared until each friend approves their chapter.</p><button class="book-close">Back to the islands</button></div>
+  </div>
+</div>
+<script>
+  // if the game cannot start (very old browser, no WebGL), say so instead of showing the splash forever
+  function splashFail() { var p = document.querySelector('#splash p'); if (p) p.textContent = 'This needs an up-to-date Safari or Chrome.'; }
+  window.addEventListener('error', function (e) { if (document.getElementById('splash')) splashFail(); });
+  setTimeout(function () { if (document.getElementById('splash')) splashFail(); }, 12000);
+</script>
+<script type="module" src="js/main.js" onerror="splashFail()"></script>
+</body>
+</html>

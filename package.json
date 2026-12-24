@@ -1,0 +1,16 @@
+{
+  "name": "storyisle-prototype",
+  "version": "0.27.0",
+  "private": true,
+  "description": "StoryIsle clickable prototype (three.js, made-up data). Demo only, no backend.",
+  "scripts": {
+    "build": "sh build.sh",
+    "start": "npx --yes serve dist"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

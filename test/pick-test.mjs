@@ -1,0 +1,22 @@
+// real-time test of pick a photo -> confirm the phone's guess: Mei (yes: meal grows a stall; no: change to coffee joins the cafe), cancel at both cards, Jay (phone not sure -> choose -> arcade)
+import chromium from '@sparticuz/chromium'; import puppeteer from 'puppeteer-core'; import fs from 'fs';
+const out = 'shots/pick'; fs.mkdirSync(out, { recursive: true });
+const browser = await puppeteer.launch({ args: [...chromium.args, '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], executablePath: await chromium.executablePath(), headless: 'shell' });
+const page = await browser.newPage(); page.setDefaultTimeout(120000); await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = []; page.on('pageerror', e => errs.push('pageerror ' + e.message)); page.on('console', m => { if (m.type() === 'error') errs.push('console ' + m.text()); });
+const sleep = ms => new Promise(r => setTimeout(r, ms)); const shot = n => page.screenshot({ path: `${out}/${n}.png` });
+const st = () => page.evaluate(() => { const fr = window.__isle.friends(); const g = id => fr.find(f => f.id === id); const q = s => document.querySelector(s); return { busy: window.__isle.busy, sheet: q('#sheet').classList.contains('open'), pick: q('#pick').classList.contains('open'), sure: q('#sure').classList.contains('open'), ask: q('#ask').classList.contains('open'), who: q('#pick .pick-who').textContent, tags: document.querySelectorAll('#pick .pick-row small').length, says: q('#sure .ask-top p').textContent, btns: [...document.querySelectorAll('#sure .sure-row button')].map(x => x.textContent).join('|'), photos: q('#n-photos').textContent, mei: g('mei').thingObjs.map(o => o.userData.id + ':' + o.userData.photos).join(' '), jay: g('jay').thingObjs.map(o => o.userData.id).join(' ') }; });
+await page.goto('http://127.0.0.1:8381/index.html', { waitUntil: 'load' }); await page.evaluate(() => { window.__isle.maxDt = 0.5; }); await sleep(5000);
+const focus = id => page.evaluate((id) => { window.__isle.focusFriend(window.__isle.friends().find(f => f.id === id)); }, id);
+const open = async () => { await page.tap('#sheet .s-send'); await sleep(3500); };
+await focus('mei'); await sleep(5000); await open(); console.log('mei pick open', JSON.stringify(await st())); await shot('1-pick-mei');
+await page.tap('#pick .pick-row button[data-k="food"]'); await sleep(1500); console.log('mei confirm card', JSON.stringify(await st())); await shot('2-mei-confirm');
+await page.tap('#sure button[data-a="yes"]'); await sleep(13000); console.log('mei yes -> meal sent', JSON.stringify(await st())); await shot('3-mei-stall');
+await open(); await page.tap('#pick .pick-row button[data-k="food"]'); await sleep(1500); await page.tap('#sure button[data-a="no"]'); await sleep(1200); console.log('mei no -> choose', JSON.stringify(await st())); await shot('4-mei-change');
+await page.tap('#sure button[data-k="coffee"]'); await sleep(12000); console.log('mei changed to coffee', JSON.stringify(await st()));
+await open(); await page.tap('#pick .pick-x'); await sleep(2500); console.log('cancelled at pick', JSON.stringify(await st()));
+await open(); await page.tap('#pick .pick-row button[data-k="trip"]'); await sleep(1500); await page.tap('#sure .pick-x'); await sleep(2500); console.log('cancelled at confirm', JSON.stringify(await st()));
+await page.tap('#sheet .s-close'); await sleep(2500);
+await focus('jay'); await sleep(5000); await open(); await page.tap('#pick .pick-row button[data-k="game"]'); await sleep(1500); console.log('jay not sure', JSON.stringify(await st())); await shot('5-jay-not-sure');
+await page.tap('#sure button[data-k="game"]'); await sleep(13000); console.log('jay done', JSON.stringify(await st())); await shot('6-jay-arcade');
+console.log('errors:', JSON.stringify(errs)); await browser.close();
